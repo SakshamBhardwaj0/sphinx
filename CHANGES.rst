@@ -31,6 +31,9 @@ Bugs fixed
 * #3705: LaTeX: Place figure reference anchors above images in
   topics and sidebars.
   Patch by akoroderdeniteenfeld-sudo
+* #13126: Napoleon: Preserve paragraph breaks in ``Raises`` sections
+  of NumPy and Google style docstrings.
+  Patch by SakshamBhardwaj0 with OpenAI Codex.
 
 Testing
 -------
