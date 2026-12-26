@@ -637,6 +637,33 @@ def test_document_toc_tocdepth(app):
     )
 
 
+@pytest.mark.sphinx('html', testroot='toctree-multiple-parents', srcdir='orphan-tree')
+def test_global_toctree_orphan_tree(app: SphinxTestApp) -> None:
+    # Both roots include delta. Only the orphan root includes alpha -> bravo.
+    (app.srcdir / 'index.rst').write_text(
+        'Index\n=====\n\n.. toctree::\n\n   delta\n', encoding='utf8'
+    )
+    (app.srcdir / 'other.rst').write_text(
+        ':orphan:\n\nOther\n=====\n\n.. toctree::\n\n   alpha\n   delta\n',
+        encoding='utf8',
+    )
+    app.build()
+
+    def links(docname: str) -> list[str]:
+        tree = global_toctree_for_doc(
+            app.env, docname, app.builder, tags=app.tags, collapse=True
+        )
+        assert tree is not None
+        return [ref.astext() for ref in tree.findall(nodes.reference)]
+
+    assert 'selecting: other <- delta' in app.status.getvalue()
+    assert links('bravo') == ['Alpha', 'Bravo', 'Charlie', 'Delta']
+    assert links('delta') == ['Alpha', 'Delta', 'Charlie']
+    assert links('other') == ['Alpha', 'Delta']
+    assert links('index') == ['Delta']
+    assert links('genindex') == ['Delta']
+
+
 @pytest.mark.sphinx('xml', testroot='toctree')
 @pytest.mark.test_params(shared_result='test_environment_toctree_basic')
 def test_global_toctree_for_doc(app):

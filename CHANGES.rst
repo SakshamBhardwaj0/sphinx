@@ -31,6 +31,9 @@ Bugs fixed
 * #3705: LaTeX: Place figure reference anchors above images in
   topics and sidebars.
   Patch by akoroderdeniteenfeld-sudo
+* #13012: Resolve sidebar navigation from the selected toctree root
+  for documents in a tree separate from the project root.
+  Patch by SakshamBhardwaj0 with OpenAI Codex.
 
 Testing
 -------

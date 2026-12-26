@@ -91,6 +91,8 @@ def global_toctree_for_doc(
         )
         tags = builder.tags
 
+    root, ancestors = _get_toctree_path(env, docname)
+    tree = env.master_doctree if root == env.config.root_doc else env.tocs[root]
     resolved = (
         _resolve_toctree(
             env,
@@ -103,8 +105,9 @@ def global_toctree_for_doc(
             collapse=collapse,
             includehidden=includehidden,
             tags=tags,
+            toctree_ancestors=ancestors,
         )
-        for toctree_node in env.master_doctree.findall(addnodes.toctree)
+        for toctree_node in tree.findall(addnodes.toctree)
     )
     toctrees = [toctree for toctree in resolved if toctree is not None]
 
@@ -128,6 +131,7 @@ def _resolve_toctree(
     collapse: bool = False,
     includehidden: bool = False,
     tags: Tags,
+    toctree_ancestors: Set[str] | None = None,
 ) -> Element | None:
     """Resolve a *toctree* node into individual bullet lists with titles
     as items, returning None (if no containing titles are found) or
@@ -162,7 +166,8 @@ def _resolve_toctree(
     # interactions between marking and pruning the tree.
     # See: https://github.com/sphinx-doc/sphinx/issues/1046
 
-    toctree_ancestors = _get_toctree_ancestors(env.toctree_includes, docname)
+    if toctree_ancestors is None:
+        _, toctree_ancestors = _get_toctree_path(env, docname)
     included = Matcher(env.config.include_patterns)
     excluded = Matcher(env.config.exclude_patterns)
 
@@ -559,20 +564,22 @@ def _toctree_copy_seq(
     raise ValueError(msg)
 
 
-def _get_toctree_ancestors(
-    toctree_includes: dict[str, list[str]],
-    docname: str,
-) -> Set[str]:
-    parent: dict[str, str] = {}
-    for p, children in toctree_includes.items():
-        parent |= dict.fromkeys(children, p)
-    ancestors: list[str] = []
-    d = docname
-    while d in parent and d not in ancestors:
-        ancestors.append(d)
-        d = parent[d]
-    # use dict keys for ordered set operations
-    return dict.fromkeys(ancestors).keys()
+def _get_toctree_path(env: BuildEnvironment, docname: str) -> tuple[str, Set[str]]:
+    """Return the root and the ordered path from docname up to (excluding) it."""
+    path: dict[str, None] = {}
+    root = env.config.root_doc
+    while docname != root and (parents := env.files_to_rebuild.get(docname)):
+        if docname in path:
+            # A cycle has no root of its own.
+            return root, path.keys()
+        path[docname] = None
+        # Match the parent reported by _check_toc_parents.
+        docname = max(parents)
+
+    # Standalone documents and generated pages use the project navigation.
+    if docname not in env.toctree_includes:
+        return root, path.keys()
+    return docname, path.keys()
 
 
 class TocTree:
@@ -607,7 +614,8 @@ class TocTree:
         )
 
     def get_toctree_ancestors(self, docname: str) -> list[str]:
-        return [*_get_toctree_ancestors(self.env.toctree_includes, docname)]
+        _, ancestors = _get_toctree_path(self.env, docname)
+        return list(ancestors)
 
     def get_toc_for(self, docname: str, builder: Builder) -> Node:
         return document_toc(self.env, docname, self.env._tags)

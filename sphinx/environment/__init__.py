@@ -813,7 +813,7 @@ class BuildEnvironment:
                     type='toc',
                     subtype='not_included',
                 )
-        # Call _check_toc_parents here rather than in  _get_toctree_ancestors()
+        # Call _check_toc_parents here rather than in _get_toctree_path()
         # because that method is called multiple times per document and would
         # lead to duplicate warnings.
         _check_toc_parents(self.toctree_includes)

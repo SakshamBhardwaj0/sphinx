@@ -114,6 +114,11 @@ The ``toctree`` directive is the central element.
    tree hierarchy.  It can be used as the documentation's main page, or as a
    "full table of contents" if you don't give a ``:maxdepth:`` option.
 
+   If an orphan document has its own ``toctree``, the global table of contents
+   in the HTML sidebar starts at that document for pages in its tree.
+   When several documents include the same page, Sphinx follows the parent
+   whose document name sorts last.
+
    .. versionchanged:: 0.6
       Added support for external links and "self" references.
 
