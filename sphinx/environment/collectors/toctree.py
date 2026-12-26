@@ -27,9 +27,13 @@ logger = logging.getLogger(__name__)
 
 
 class TocTreeCollector(EnvironmentCollector):
+    def __init__(self) -> None:
+        self._purged_numbered_docs: set[str] = set()
+
     def clear_doc(self, app: Sphinx, env: BuildEnvironment, docname: str) -> None:
         env.tocs.pop(docname, None)
-        env.toc_secnumbers.pop(docname, None)
+        if env.toc_secnumbers.pop(docname, None) is not None:
+            self._purged_numbered_docs.add(docname)
         env.toc_fignumbers.pop(docname, None)
         env.toc_num_entries.pop(docname, None)
         env.toctree_includes.pop(docname, None)
@@ -192,7 +196,25 @@ class TocTreeCollector(EnvironmentCollector):
         app.env.toc_num_entries[docname] = numentries[0]
 
     def get_updated_docs(self, app: Sphinx, env: BuildEnvironment) -> list[str]:
-        return self.assign_section_numbers(env) + self.assign_figure_numbers(env)
+        previously_numbered = self._purged_numbered_docs.union(env.toc_secnumbers)
+        self._purged_numbered_docs.clear()
+        updated = self.assign_section_numbers(env) + self.assign_figure_numbers(env)
+
+        # The numbering walk no longer visits these documents. Their cached
+        # titles and local TOCs still carry the previous build's numbers.
+        unnumbered = previously_numbered.difference(env.toc_secnumbers)
+        unnumbered.intersection_update(env.found_docs)
+        for docname in unnumbered:
+            env.titles[docname].attributes.pop('secnumber', None)
+            for ref in env.tocs[docname].findall(nodes.reference):
+                ref.attributes.pop('secnumber', None)
+
+        if unnumbered and app.builder.format == 'html':
+            # Even pages outside the numbered tree can include its titles in
+            # global navigation. Rewrite them without re-reading their sources.
+            return sorted(env.found_docs)
+        updated.extend(unnumbered)
+        return updated
 
     def assign_section_numbers(self, env: BuildEnvironment) -> list[str]:
         """Assign a section number to each heading under a numbered toctree."""

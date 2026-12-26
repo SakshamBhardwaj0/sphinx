@@ -300,6 +300,35 @@ def test_glob(app):
     assert app.env.numbered_toctrees == set()
 
 
+@pytest.mark.sphinx(
+    'html', testroot='toctree', srcdir='remove-numbering', freshenv=True
+)
+@pytest.mark.parametrize('reread_chapters', [False, True])
+def test_remove_toctree_numbering(app: SphinxTestApp, reread_chapters: bool) -> None:
+    app.build(force_all=True)
+    assert app.env.titles['quux']['secnumber'] == [1, 1]
+    assert '2. bar' in (app.outdir / 'baz.html').read_text(encoding='utf8')
+
+    index = app.srcdir / 'index.rst'
+    source = index.read_text(encoding='utf8')
+    index.write_text(source.replace('   :numbered:\n', ''), encoding='utf8')
+    app.env.all_docs['index'] = 0
+    if reread_chapters:
+        for docname in app.env.toc_secnumbers:
+            app.env.all_docs[docname] = 0
+    app.build()
+
+    assert not app.env.toc_secnumbers
+    for docname in ('foo', 'quux', 'bar'):
+        assert 'secnumber' not in app.env.titles[docname]
+        for ref in app.env.tocs[docname].findall(nodes.reference):
+            assert 'secnumber' not in ref
+        html = (app.outdir / f'{docname}.html').read_text(encoding='utf8')
+        assert 'section-number' not in html
+    # Even an unnumbered page displays the previous chapter in its navigation.
+    assert '2. bar' not in (app.outdir / 'baz.html').read_text(encoding='utf8')
+
+
 @pytest.mark.sphinx('dummy', testroot='toctree-domain-objects')
 def test_domain_objects(app):
     app.build()

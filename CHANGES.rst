@@ -31,6 +31,9 @@ Bugs fixed
 * #3705: LaTeX: Place figure reference anchors above images in
   topics and sidebars.
   Patch by akoroderdeniteenfeld-sudo
+* #591: Remove stale section numbers from headings and navigation
+  after removing ``:numbered:`` from a toctree in an incremental build.
+  Patch by SakshamBhardwaj0 with OpenAI Codex.
 
 Testing
 -------
